@@ -26,6 +26,7 @@ import android.media.AudioManager
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.AccessibilityServiceInfo.FLAG_INPUT_METHOD_EDITOR
 import android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+import android.accessibilityservice.AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
 import android.view.inputmethod.EditorInfo
 import androidx.annotation.RequiresApi
 import java.util.*
@@ -77,6 +78,9 @@ class InputService : AccessibilityService() {
         var ctx: InputService? = null
         val isOpen: Boolean
             get() = ctx != null
+        // Set by Dart whenever the remote control session becomes active or stops.
+        @Volatile
+        var isControlling = java.util.concurrent.atomic.AtomicBoolean(false)
     }
 
     private fun notifyInputState() {
@@ -774,15 +778,39 @@ class InputService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
     }
 
+    // Forward physical Win/Meta keys to the remote peer while controlling.
+    // Returning true consumes the key so Flutter's own listener cannot send it
+    // twice; when not controlling we return false and leave the key untouched.
+    override fun onKeyEvent(event: KeyEventAndroid): Boolean {
+        val keyCode = event.keyCode
+        if (keyCode != KeyEventAndroid.KEYCODE_META_LEFT &&
+            keyCode != KeyEventAndroid.KEYCODE_META_RIGHT
+        ) {
+            return false
+        }
+        if (!InputService.isControlling.get()) {
+            return false
+        }
+        val channel = MainActivity.flutterMethodChannel ?: return false
+        val name = if (keyCode == KeyEventAndroid.KEYCODE_META_LEFT) "Meta_L" else "Meta_R"
+        val down = event.action == KeyEventAndroid.ACTION_DOWN
+        Handler(Looper.getMainLooper()).post {
+            channel.invokeMethod(
+                "onPhysicalMetaKey",
+                mapOf("name" to name, "down" to down)
+            )
+        }
+        return true
+    }
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         ctx = this
         notifyInputState()
         val info = AccessibilityServiceInfo()
+        info.flags = FLAG_RETRIEVE_INTERACTIVE_WINDOWS or FLAG_REQUEST_FILTER_KEY_EVENTS
         if (Build.VERSION.SDK_INT >= 33) {
-            info.flags = FLAG_INPUT_METHOD_EDITOR or FLAG_RETRIEVE_INTERACTIVE_WINDOWS
-        } else {
-            info.flags = FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            info.flags = info.flags or FLAG_INPUT_METHOD_EDITOR
         }
         setServiceInfo(info)
         fakeEditTextForTextStateCalculation = EditText(this)

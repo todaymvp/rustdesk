@@ -984,6 +984,16 @@ void androidChannelInit() {
             msgBox(gFFI.sessionId, type, title, text, link, gFFI.dialogManager);
             break;
           }
+        case "onPhysicalMetaKey":
+          {
+            var name = arguments["name"] as String;
+            var down = arguments["down"] as bool;
+            final input = gFFI.inputModel;
+            if (input.keyboardPerm && !input.isViewCamera) {
+              input.inputKey(name, down: down, press: false);
+            }
+            break;
+          }
         case "stop_service":
           {
             print(

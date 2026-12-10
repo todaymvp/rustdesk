@@ -674,6 +674,10 @@ class MainActivity : FlutterActivity() {
                 "on_voice_call_closed" -> {
                     onVoiceCallClosed()
                 }
+                "set_physical_meta_forward" -> {
+                    InputService.isControlling.set(call.arguments as Boolean)
+                    result.success(true)
+                }
                 else -> {
                     result.error("-1", "No such method", null)
                 }
