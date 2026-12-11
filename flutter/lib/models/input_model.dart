@@ -984,9 +984,9 @@ class InputModel {
               )
             : bind.sessionInputKey(
                 sessionId: sessionId,
-                name: physicalKeyMap[physical.usbHidUsage] ??
+                name: _remapAltToMeta(physicalKeyMap[physical.usbHidUsage] ??
                     logicalKeyMap[logical.keyId] ??
-                    logical.keyLabel,
+                    logical.keyLabel),
                 down: false,
                 press: false,
                 alt: false,
@@ -1336,6 +1336,12 @@ class InputModel {
     inputKey(label, down: down, press: press ?? false);
   }
 
+  /// Android never delivers the physical Win key to the app, so Alt stands in
+  /// for it. Every legacy path resolves the remote key name here so a press and
+  /// its release cannot diverge and leave a modifier stuck on the remote.
+  String _remapAltToMeta(String name) =>
+      isAndroid && (name == 'VK_MENU' || name == 'RAlt') ? 'Meta' : name;
+
   /// Send key stroke event.
   /// [down] indicates the key's state(down or up).
   /// [press] indicates a click event(down and up).
@@ -1344,13 +1350,13 @@ class InputModel {
     if (isViewCamera) return;
     bind.sessionInputKey(
         sessionId: sessionId,
-        name: name,
+        name: _remapAltToMeta(name),
         down: down ?? false,
         press: press ?? true,
-        alt: alt,
+        alt: isAndroid ? false : alt,
         ctrl: ctrl,
         shift: shift,
-        command: command);
+        command: isAndroid ? (command || alt) : command);
   }
 
   static Map<String, dynamic> getMouseEventMove() => {

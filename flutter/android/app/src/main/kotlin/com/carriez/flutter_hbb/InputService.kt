@@ -778,18 +778,15 @@ class InputService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
     }
 
-    // Forward the Win key to the remote peer while controlling. Most Android
-    // devices never deliver a physical Win key and the system swallows it when
-    // they do, so the left Alt key is mapped onto the remote Win key; the right
-    // Alt key is forwarded as Alt so a real Alt stays reachable. Returning true
-    // consumes the key so Flutter's own listener cannot send it twice; when not
-    // controlling we return false and leave the key untouched.
+    // Forward the physical Win key to the remote peer while controlling, for
+    // devices that do deliver it. Alt is handled in Dart instead, on the legacy
+    // key path Flutter already owns. Returning true consumes the key so
+    // Flutter's own listener cannot send it twice; when not controlling we
+    // return false and leave the key untouched.
     override fun onKeyEvent(event: KeyEventAndroid): Boolean {
         val name = when (event.keyCode) {
             KeyEventAndroid.KEYCODE_META_LEFT -> "Meta"
             KeyEventAndroid.KEYCODE_META_RIGHT -> "RWin"
-            KeyEventAndroid.KEYCODE_ALT_LEFT -> "Meta"
-            KeyEventAndroid.KEYCODE_ALT_RIGHT -> "RAlt"
             else -> return false
         }
         if (!InputService.isControlling.get()) {
